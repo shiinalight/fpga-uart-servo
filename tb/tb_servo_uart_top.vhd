@@ -23,7 +23,6 @@ architecture sim of tb_servo_uart_top is
     signal servo   : std_logic;
     signal servo_w : std_logic;          -- second instance with a wider pulse range
     signal done    : boolean := false;
-    signal angle_mon : unsigned(7 downto 0);
 
     -- everything the FPGA sends back is collected here
     signal reply_buf   : string(1 to 4096) := (others => ' ');
@@ -39,8 +38,6 @@ begin
     dut_wide : entity work.servo_uart_top
         generic map (CLK_FREQ => CLK_FREQ, BAUD => BAUD, SERVO_MIN_US => 500, SERVO_MAX_US => 2500)
         port map (clk => clk, rst => rst, uart_rx_i => rx_line, uart_tx_o => open, servo_o => servo_w);
-
-    angle_mon <= << signal dut.angle : unsigned(7 downto 0) >>;
 
     monitor : process
         variable b : byte_t;
@@ -168,9 +165,12 @@ begin
             end loop;
             uart_send_string(rx_line, "S180" & CR, BIT_TIME);
             wait for 3 ms;                             -- let all replies finish
-            assert angle_mon = 5 or angle_mon = 180
-                report "overflow, burst of " & integer'image(n) & ": servo moved to "
-                     & integer'image(to_integer(angle_mon))
+            wait until rising_edge(servo);             -- skip one pulse, measure the next
+            wait until rising_edge(servo);  t0 := now;
+            wait until falling_edge(servo);
+            assert now - t0 = 1028 us or now - t0 = 2000 us   -- still S5, or S180 arrived intact
+                report "overflow, burst of " & integer'image(n) & ": wrong servo pulse "
+                     & to_string(now - t0, us)
                 severity error;
             uart_send_string(rx_line, "" & CR, BIT_TIME);   -- end a cut-off line
             wait for 1 ms;
