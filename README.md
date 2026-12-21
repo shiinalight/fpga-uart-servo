@@ -1,7 +1,112 @@
 # FPGA UART Servo Controller
 
-Control a hobby servo from a serial terminal, written in VHDL-2008.
+[![simulation](https://github.com/shiinalight/fpga-uart-servo/actions/workflows/ci.yml/badge.svg)](https://github.com/shiinalight/fpga-uart-servo/actions/workflows/ci.yml)
+![VHDL-2008](https://img.shields.io/badge/VHDL-2008-blue)
+![GHDL](https://img.shields.io/badge/simulator-GHDL-orange)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+Control a hobby servo from a PC over a serial line, implemented in VHDL.
+Type `S90` in a serial terminal: the servo moves to 90° and the FPGA answers `OK`.
+
+The design is board-independent VHDL-2008. Every module has a self-checking testbench, and GitHub Actions runs all of them plus a synthesis check on every push.
+
+![End-to-end waveform](docs/wave_end_to_end.png)
+
+## Architecture
+
+```mermaid
+flowchart LR
+    PC["PC<br/>serial terminal"] -- rx --> RX[uart_rx]
+    RX -- byte --> P[cmd_parser]
+    P -- reply bytes --> TX[uart_tx]
+    TX -- tx --> PC
+    P -- angle 0..180 --> PWM[servo_pwm]
+    PWM -- "50 Hz, 1.0–2.0 ms pulse" --> S((Servo))
+```
+
+| Module | What it does |
+|---|---|
+| [`uart_rx`](rtl/uart_rx.vhd) | 8N1 receiver: two-flop input synchronizer, mid-bit sampling, start-bit glitch rejection, framing-error flag |
+| [`uart_tx`](rtl/uart_tx.vhd) | 8N1 transmitter with a `busy` handshake |
+| [`cmd_parser`](rtl/cmd_parser.vhd) | Parses `S<angle>`, range-checks it, answers `OK` or `ERR` |
+| [`servo_pwm`](rtl/servo_pwm.vhd) | 20 ms period; pulse width comes from a ROM computed at elaboration time (no hardware divider); the angle is latched once per period so a pulse is never cut short |
+| [`servo_uart_top`](rtl/servo_uart_top.vhd) | Connects everything, synchronizes the reset, reset polarity set by a generic |
+
+## Command protocol
+
+115200 baud, 8N1. A command ends with CR, LF or CRLF.
+
+| Send | Reply | Effect |
+|---|---|---|
+| `S0` … `S180` (`s` also works) | `OK` | Servo moves to that angle |
+| `S200`, `S`, `S9a`, `S1234`, `X12` | `ERR` | Angle unchanged |
+| empty line | – | Ignored |
+
+![Pulse widths](docs/wave_pwm_widths.png)
+
+## Verification
+
+The testbenches check results themselves with assertions, so a bug makes CI fail instead of hiding in a waveform.
+
+| Testbench | Checks |
+|---|---|
+| [`tb_uart_rx`](tb/tb_uart_rx.vhd) | Back-to-back bytes incl. `0x00`, `0xFF`, `0x55`, `0xAA`; framing error on a bad stop bit |
+| [`tb_uart_tx`](tb/tb_uart_tx.vhd) | Serial line decoded independently and compared byte by byte; `busy` handshake; idle level |
+| [`tb_servo_pwm`](tb/tb_servo_pwm.vhd) | Pulse width for 0°, 1°, 45°, 90°, 180°; clamping of 200°; 20 ms period; reset default |
+| [`tb_servo_uart_top`](tb/tb_servo_uart_top.vhd) | End to end like a terminal: sends commands, checks every reply and measures the servo pulse, incl. all error cases |
+
+The tests were checked by injecting bugs on purpose (wrong bit order in TX and RX, wrong range check, off-by-one pulse width); each one made a testbench fail.
+
+## Run it
+
+Needs [GHDL](https://github.com/ghdl/ghdl) and `make` (`sudo apt install ghdl make`).
 
 ```bash
-make -C sim test   # run all testbenches with GHDL
+make -C sim test                        # run all testbenches
+make -C sim wave TB=tb_servo_uart_top   # waveform -> sim/build/tb_servo_uart_top.ghw
 ```
+
+Open the `.ghw` file in GTKWave, or drag it into [Surfer](https://app.surfer-project.org) in the browser. Every CI run also uploads it as an artifact.
+
+The figures in this README are generated from the simulation:
+
+```bash
+make -C sim vcd
+python3 tools/plot_waveforms.py sim/build/top.vcd docs/
+```
+
+## Run it on a board
+
+1. Take a pin file from [`constraints/`](constraints) (Basys 3 and Tang Nano 9K examples) or write one for your board.
+2. Set the generics of `servo_uart_top`: `CLK_FREQ` (board clock, a multiple of 1 MHz) and `RST_ACTIVE_LO`.
+3. Wire the servo signal to the chosen pin, power the servo from an **external 5 V supply** and connect the grounds. Most hobby servos accept a 3.3 V control signal.
+4. Open a terminal at 115200 8N1, for example `screen /dev/ttyUSB1 115200` or PuTTY, and type `S0`, `S90`, `S180`.
+
+| Hardware result | |
+|---|---|
+| Board / FPGA | _todo_ |
+| LUTs / FFs | _todo_ |
+| Max clock | _todo_ |
+| Demo | _todo_ |
+
+## Repository layout
+
+```
+rtl/          synthesizable VHDL
+tb/           testbenches and a UART simulation package
+sim/          GHDL Makefile
+constraints/  pin files for example boards
+tools/        waveform figure generator
+docs/         figures used in this README
+```
+
+## Ideas for later
+
+- Receive FIFO: bytes that arrive while a reply is being sent are currently dropped
+- Several servo channels (`S1:90`)
+- Speed-limited moves that ramp to the target angle
+- Formal verification of the UART with SymbiYosys
+
+## License
+
+[MIT](LICENSE)
