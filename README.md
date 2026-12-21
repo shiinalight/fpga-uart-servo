@@ -100,6 +100,24 @@ python3 tools/compact_vcd.py sim/build/top.vcd docs/servo_uart_top.vcd
 | Max clock | _todo_ |
 | Demo | _todo_ |
 
+## Servo interface board
+
+A 60 × 40 mm two-layer board in [`hardware/`](hardware) that connects the FPGA to a servo. It takes the PWM signal from a Pmod port and powers the servo from an external 5 V supply, so the servo is not powered by the FPGA board.
+
+![Servo interface board](hardware/board-3d.png)
+
+| Part of the board | Why |
+|---|---|
+| 5 V screw terminal, 470 µF + 100 nF | Separate servo supply; the capacitors cover current peaks and fast noise |
+| 220 Ω in series with the signal | Limits the current at the FPGA pin |
+| 10 kΩ pulldown | Holds the servo signal low when the FPGA is not driving it |
+| 2 mm trace for 5 V, ground on both layers | Low-resistance path for the servo current |
+| Power LED | Shows that the 5 V supply is on |
+
+Designed in KiCad 10: [schematic](hardware/schematic.pdf), [parts list](hardware/bom.csv), [Gerber and drill files](hardware/gerbers). ERC reports no violations. DRC reports no errors, only silkscreen warnings where the Pmod header reaches over the board edge.
+
+**Status:** not manufactured yet. The Pmod header is mounted on the underside so that pin 1 lines up with the host port. Check this against your board's manual before plugging it in.
+
 ## Repository layout
 
 ```
@@ -107,6 +125,7 @@ rtl/          synthesizable VHDL
 tb/           testbenches and a UART simulation package
 sim/          GHDL Makefile
 constraints/  pin files for example boards
+hardware/     servo interface board (KiCad 10)
 tools/        waveform figure generator, VCD compactor
 docs/         figures and the waveform used in this README
 ```

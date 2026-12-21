@@ -15,3 +15,9 @@ incremental_db/
 output_files/
 impl/
 !docs/*.vcd
+
+# KiCad local files
+*.kicad_prl
+*-backups/
+fp-info-cache
+*.lck
