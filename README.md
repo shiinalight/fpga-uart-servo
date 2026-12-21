@@ -17,7 +17,8 @@ The design is board-independent VHDL-2008. Every module has a self-checking test
 ```mermaid
 flowchart LR
     PC["PC<br/>serial terminal"] -- rx --> RX[uart_rx]
-    RX -- byte --> P[cmd_parser]
+    RX -- byte --> F[byte_fifo<br/>16 bytes]
+    F --> P[cmd_parser]
     P -- reply bytes --> TX[uart_tx]
     TX -- tx --> PC
     P -- angle 0..180 --> PWM[servo_pwm]
@@ -28,6 +29,7 @@ flowchart LR
 |---|---|
 | [`uart_rx`](rtl/uart_rx.vhd) | 8N1 receiver: two-flop input synchronizer, mid-bit sampling, start-bit glitch rejection, framing-error flag |
 | [`uart_tx`](rtl/uart_tx.vhd) | 8N1 transmitter with a `busy` handshake |
+| [`byte_fifo`](rtl/byte_fifo.vhd) | First-word-fall-through FIFO, so commands arriving during a reply are buffered instead of lost |
 | [`cmd_parser`](rtl/cmd_parser.vhd) | Parses `S<angle>`, range-checks it, answers `OK` or `ERR` |
 | [`servo_pwm`](rtl/servo_pwm.vhd) | 20 ms period; pulse width comes from a ROM computed at elaboration time (no hardware divider); the angle is latched once per period so a pulse is never cut short |
 | [`servo_uart_top`](rtl/servo_uart_top.vhd) | Connects everything, synchronizes the reset, reset polarity set by a generic |
@@ -52,10 +54,11 @@ The testbenches check results themselves with assertions, so a bug makes CI fail
 |---|---|
 | [`tb_uart_rx`](tb/tb_uart_rx.vhd) | Back-to-back bytes incl. `0x00`, `0xFF`, `0x55`, `0xAA`; framing error on a bad stop bit |
 | [`tb_uart_tx`](tb/tb_uart_tx.vhd) | Serial line decoded independently and compared byte by byte; `busy` handshake; idle level |
+| [`tb_byte_fifo`](tb/tb_byte_fifo.vhd) | Order preserved, full/empty flags, overflow, read and write in the same cycle while full |
 | [`tb_servo_pwm`](tb/tb_servo_pwm.vhd) | Pulse width for 0°, 1°, 45°, 90°, 180°; clamping of 200°; 20 ms period; reset default |
-| [`tb_servo_uart_top`](tb/tb_servo_uart_top.vhd) | End to end like a terminal: sends commands, checks every reply and measures the servo pulse, incl. all error cases |
+| [`tb_servo_uart_top`](tb/tb_servo_uart_top.vhd) | End to end like a terminal: sends commands, checks every reply and measures the servo pulse, incl. all error cases and two commands sent back to back |
 
-The tests were checked by injecting bugs on purpose (wrong bit order in TX and RX, wrong range check, off-by-one pulse width); each one made a testbench fail.
+The tests were checked by injecting bugs on purpose (wrong bit order in TX and RX, wrong range check, off-by-one pulse width, missing receive buffer); each one made a testbench fail.
 
 ## Run it
 
@@ -102,7 +105,6 @@ docs/         figures used in this README
 
 ## Ideas for later
 
-- Receive FIFO: bytes that arrive while a reply is being sent are currently dropped
 - Several servo channels (`S1:90`)
 - Speed-limited moves that ramp to the target angle
 - Formal verification of the UART with SymbiYosys
