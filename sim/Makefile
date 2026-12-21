@@ -11,13 +11,14 @@ BUILD      := build
 
 RTL := ../rtl/uart_rx.vhd \
        ../rtl/uart_tx.vhd \
+       ../rtl/byte_fifo.vhd \
        ../rtl/servo_pwm.vhd \
        ../rtl/cmd_parser.vhd \
        ../rtl/servo_uart_top.vhd
 
 TB_PKG := ../tb/uart_sim_pkg.vhd
 
-TBS := tb_uart_rx tb_uart_tx tb_servo_pwm tb_servo_uart_top
+TBS := tb_uart_rx tb_uart_tx tb_byte_fifo tb_servo_pwm tb_servo_uart_top
 
 TB ?= tb_servo_uart_top
 

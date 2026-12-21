@@ -1,8 +1,8 @@
 -- servo_uart_top.vhd
 -- Top level: UART command interface -> servo PWM output.
 --
---   PC (serial terminal) --rx--> uart_rx -> cmd_parser -> servo_pwm --> servo
---                        <--tx-- uart_tx <-/
+--   PC (serial terminal) --rx--> uart_rx -> byte_fifo -> cmd_parser -> servo_pwm --> servo
+--                        <--tx-- uart_tx <----------------/
 --
 -- Set CLK_FREQ to your board's oscillator frequency.
 
@@ -31,6 +31,10 @@ architecture rtl of servo_uart_top is
 
     signal rx_data   : std_logic_vector(7 downto 0);
     signal rx_valid  : std_logic;
+    signal fifo_data : std_logic_vector(7 downto 0);
+    signal fifo_empty: std_logic;
+    signal fifo_rd   : std_logic;
+    signal rx_ready  : std_logic;
     signal tx_data   : std_logic_vector(7 downto 0);
     signal tx_start  : std_logic;
     signal tx_busy   : std_logic;
@@ -54,10 +58,22 @@ begin
             data => rx_data, valid => rx_valid, frame_err => open
         );
 
+    -- buffers commands that arrive while the parser is busy replying
+    u_fifo : entity work.byte_fifo
+        generic map (DEPTH => 16)
+        port map (
+            clk => clk, rst => rst_sync,
+            din => rx_data, wr => rx_valid,
+            dout => fifo_data, rd => fifo_rd,
+            empty => fifo_empty, full => open, overflow => open
+        );
+
+    fifo_rd <= rx_ready and not fifo_empty;
+
     u_parser : entity work.cmd_parser
         port map (
             clk => clk, rst => rst_sync,
-            rx_data => rx_data, rx_valid => rx_valid,
+            rx_data => fifo_data, rx_valid => fifo_rd, rx_ready => rx_ready,
             tx_data => tx_data, tx_start => tx_start, tx_busy => tx_busy,
             angle => angle
         );
