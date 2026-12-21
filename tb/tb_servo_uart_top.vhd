@@ -103,6 +103,11 @@ begin
         send_cmd(CR & "S90" & CR,  "OK" & CR & LF);   -- empty line ignored
         check_pulse(1500, "S90");
 
+        -- two commands back to back: the second arrives while the first reply is
+        -- still being sent and must wait in the FIFO instead of being dropped
+        send_cmd("S10" & CR & "S20" & CR, "OK" & CR & LF & "OK" & CR & LF);
+        check_pulse(1111, "S10 then S20 back to back");   -- 1000 + round(20 * 1000 / 180)
+
         report "tb_servo_uart_top: PASS";
         done <= true;
         wait;

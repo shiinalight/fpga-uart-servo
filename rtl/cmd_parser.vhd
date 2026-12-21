@@ -5,7 +5,8 @@
 --   anything else / out of range        -> replies "ERR\r\n", angle unchanged
 --
 -- 's' is accepted as well as 'S'. Empty lines are ignored.
--- Bytes arriving while a reply is being sent are dropped (no FIFO yet).
+-- rx_ready = '1' while the parser can take a byte; while it is sending a reply,
+-- incoming bytes wait in the FIFO in front of it (see servo_uart_top).
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -19,9 +20,10 @@ entity cmd_parser is
     port (
         clk      : in  std_logic;
         rst      : in  std_logic;
-        -- from uart_rx
+        -- from the receive FIFO
         rx_data  : in  std_logic_vector(7 downto 0);
-        rx_valid : in  std_logic;
+        rx_valid : in  std_logic;   -- byte is taken this cycle (only while rx_ready = '1')
+        rx_ready : out std_logic;
         -- to/from uart_tx
         tx_data  : out std_logic_vector(7 downto 0);
         tx_start : out std_logic;
@@ -150,5 +152,6 @@ begin
         end if;
     end process;
 
-    angle <= angle_r;
+    rx_ready <= '1' when state = WAIT_CMD or state = READ_DIGITS or state = SKIP_LINE else '0';
+    angle    <= angle_r;
 end architecture rtl;
