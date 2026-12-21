@@ -1,0 +1,7 @@
+$ version 1.1
+/tb_servo_uart_top/rx_line
+/tb_servo_uart_top/tx_line
+/tb_servo_uart_top/servo
+/tb_servo_uart_top/dut/angle
+/tb_servo_uart_top/dut/rx_valid
+/tb_servo_uart_top/dut/rx_data

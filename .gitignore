@@ -1,0 +1,16 @@
+sim/build/
+*.o
+*.cf
+*.ghw
+*.vcd
+*.fst
+
+# vendor tool output
+*.jou
+*.log
+.Xil/
+vivado*/
+db/
+incremental_db/
+output_files/
+impl/
