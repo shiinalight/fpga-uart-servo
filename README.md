@@ -105,6 +105,10 @@ A 60 × 40 mm two-layer board in [`hardware/`](hardware) that connects the FPGA 
 
 ![Servo interface board](hardware/board-3d.png)
 
+| Schematic | Board from above |
+|---|---|
+| ![Schematic of the servo board](hardware/schematic.png) | ![Servo board from above](hardware/board-top.png) |
+
 | Part of the board | Why |
 |---|---|
 | 5 V screw terminal, 470 µF + 100 nF | Separate servo supply; the capacitors cover current peaks and fast noise |
