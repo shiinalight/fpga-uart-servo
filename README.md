@@ -101,13 +101,14 @@ python3 tools/compact_vcd.py sim/build/top.vcd docs/servo_uart_top.vcd
 
 ## Servo interface board
 
-A 60 × 40 mm two-layer board in [`hardware/`](hardware) that connects the FPGA to a servo. It takes the PWM signal from a Pmod port and powers the servo from an external 5 V supply, so the servo is not powered by the FPGA board.
+A 60 × 40 mm two-layer board in [`hardware/`](hardware) that connects the FPGA to a servo. It takes the PWM signal from a Pmod port and powers the servo from an external 5 V supply, so the servo is not powered by the FPGA board. Version 2 adds protection against a 5 V supply connected the wrong way round.
 
 ![Servo interface board](hardware/board-3d.png)
 
 | Part of the board | Why |
 |---|---|
 | 5 V screw terminal, 470 µF + 100 nF | Separate servo supply; the capacitors cover current peaks and fast noise |
+| P-channel MOSFET (AO3401A), gate pulled to ground with 10 kΩ | Reverse-polarity protection: it stays off if the supply is connected backwards, and drops far less voltage than a diode |
 | 220 Ω in series with the signal | Limits the current at the FPGA pin |
 | 10 kΩ pulldown | Holds the servo signal low when the FPGA is not driving it |
 | 2 mm trace for 5 V, ground on both layers | Low-resistance path for the servo current |
@@ -116,8 +117,6 @@ A 60 × 40 mm two-layer board in [`hardware/`](hardware) that connects the FPGA 
 Designed in KiCad 10: [schematic](hardware/schematic.pdf), [parts list](hardware/bom.csv), [Gerber and drill files](hardware/gerbers). ERC reports no violations. DRC reports no errors, only silkscreen warnings where the Pmod header reaches over the board edge.
 
 **Status:** not manufactured yet. The Pmod header is mounted on the underside so that pin 1 lines up with the host port. Check this against your board's manual before plugging it in.
-
-**Known limitation (v1):** the 5 V input has no reverse-polarity protection, so check the polarity before connecting the supply. A P-channel MOSFET in the 5 V line is planned for v2.
 
 ## Repository layout
 
@@ -133,7 +132,6 @@ docs/         figures and the waveform used in this README
 
 ## Ideas for later
 
-- Servo board v2 with reverse-polarity protection
 - Several servo channels (`S1:90`)
 - Speed-limited moves that ramp to the target angle
 - Formal verification of the UART with SymbiYosys
