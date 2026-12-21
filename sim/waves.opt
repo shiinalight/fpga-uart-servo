@@ -5,3 +5,5 @@ $ version 1.1
 /tb_servo_uart_top/dut/angle
 /tb_servo_uart_top/dut/rx_valid
 /tb_servo_uart_top/dut/rx_data
+/tb_servo_uart_top/dut/fifo_empty
+/tb_servo_uart_top/dut/fifo_data

@@ -4,6 +4,8 @@
 ![VHDL-2008](https://img.shields.io/badge/VHDL-2008-blue)
 ![GHDL](https://img.shields.io/badge/simulator-GHDL-orange)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Run on EDA Playground](https://img.shields.io/badge/EDA_Playground-run_online-0969da)](https://www.edaplayground.com/x/efka)
+[![View waveform](https://img.shields.io/badge/waveform-view_online-8250df)](https://wavedrom.live/?github=shiinalight/fpga-uart-servo/main/docs/servo_uart_top.vcd)
 
 Control a hobby servo from a PC over a serial line, implemented in VHDL.
 Type `S90` in a serial terminal: the servo moves to 90° and the FPGA answers `OK`.
@@ -11,6 +13,11 @@ Type `S90` in a serial terminal: the servo moves to 90° and the FPGA answers `O
 The design is board-independent VHDL-2008. Every module has a self-checking testbench, and GitHub Actions runs all of them plus a synthesis check on every push.
 
 ![End-to-end waveform](docs/wave_end_to_end.png)
+
+## Try it online, nothing to install
+
+- **[Run the testbench on EDA Playground](https://www.edaplayground.com/x/efka)**: the whole design and the end-to-end test, simulated with GHDL in the browser. Press *Run* and look for `tb_servo_uart_top: PASS` in the log.
+- **[Explore the waveform on WaveDrom](https://wavedrom.live/?github=shiinalight/fpga-uart-servo/main/docs/servo_uart_top.vcd)**: the full end-to-end simulation (`docs/servo_uart_top.vcd`), zoomable in the browser.
 
 ## Architecture
 
@@ -71,11 +78,12 @@ make -C sim wave TB=tb_servo_uart_top   # waveform -> sim/build/tb_servo_uart_to
 
 Open the `.ghw` file in GTKWave, or drag it into [Surfer](https://app.surfer-project.org) in the browser. Every CI run also uploads it as an artifact.
 
-The figures in this README are generated from the simulation:
+The figures and the online waveform are generated from the simulation:
 
 ```bash
 make -C sim vcd
 python3 tools/plot_waveforms.py sim/build/top.vcd docs/
+python3 tools/compact_vcd.py sim/build/top.vcd docs/servo_uart_top.vcd
 ```
 
 ## Run it on a board
@@ -99,8 +107,8 @@ rtl/          synthesizable VHDL
 tb/           testbenches and a UART simulation package
 sim/          GHDL Makefile
 constraints/  pin files for example boards
-tools/        waveform figure generator
-docs/         figures used in this README
+tools/        waveform figure generator, VCD compactor
+docs/         figures and the waveform used in this README
 ```
 
 ## Ideas for later
