@@ -1,0 +1,18 @@
+// Sipeed Tang Nano 9K (Gowin GW1NR-9), 27 MHz clock
+// Set generics: CLK_FREQ = 27000000, RST_ACTIVE_LO = true (S1 button pulls low)
+// Check pins against Sipeed's Tang Nano 9K pinout before building.
+
+IO_LOC "clk" 52;
+IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+IO_LOC "rst" 4;              // button S1, active low
+IO_PORT "rst" IO_TYPE=LVCMOS18 PULL_MODE=UP;
+
+IO_LOC "uart_rx_i" 18;       // on-board USB-UART (BL702)
+IO_PORT "uart_rx_i" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+IO_LOC "uart_tx_o" 17;
+IO_PORT "uart_tx_o" IO_TYPE=LVCMOS33 PULL_MODE=UP;
+
+IO_LOC "servo_o" 25;         // any free 3.3 V header pin
+IO_PORT "servo_o" IO_TYPE=LVCMOS33;
