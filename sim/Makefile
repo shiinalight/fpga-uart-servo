@@ -2,7 +2,7 @@
 #
 #   make test             run all testbenches, fail on the first error
 #   make wave TB=tb_top   run one testbench and write a waveform to build/<tb>.ghw
-#   make vcd              end-to-end test -> build/top.vcd (input for tools/plot_waveforms.py)
+#   make vcd              first 321 ms of the end-to-end test -> build/top.vcd (input for tools/plot_waveforms.py)
 #   make clean
 
 GHDL       ?= ghdl
@@ -46,7 +46,7 @@ wave: analyze
 vcd: analyze
 	$(GHDL) -e $(GHDL_FLAGS) -o $(BUILD)/tb_servo_uart_top tb_servo_uart_top
 	$(GHDL) -r $(GHDL_FLAGS) tb_servo_uart_top --assert-level=error \
-		--read-wave-opt=waves.opt --vcd=$(BUILD)/top.vcd
+		--read-wave-opt=waves.opt --vcd=$(BUILD)/top.vcd --stop-time=321ms
 
 clean:
 	rm -rf $(BUILD) *.o *.cf

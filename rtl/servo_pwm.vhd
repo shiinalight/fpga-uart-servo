@@ -50,6 +50,8 @@ architecture rtl of servo_pwm is
 begin
     assert CLK_FREQ mod 1_000_000 = 0
         report "servo_pwm: CLK_FREQ must be a multiple of 1 MHz" severity failure;
+    assert MIN_US < MAX_US
+        report "servo_pwm: MIN_US must be smaller than MAX_US" severity failure;
     assert MAX_US <= PERIOD_US
         report "servo_pwm: MAX_US must not exceed PERIOD_US" severity failure;
 

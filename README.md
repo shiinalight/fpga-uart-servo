@@ -36,8 +36,8 @@ flowchart LR
 |---|---|
 | [`uart_rx`](rtl/uart_rx.vhd) | 8N1 receiver: two-flop input synchronizer, mid-bit sampling, start-bit glitch rejection, framing-error flag |
 | [`uart_tx`](rtl/uart_tx.vhd) | 8N1 transmitter with a `busy` handshake |
-| [`byte_fifo`](rtl/byte_fifo.vhd) | First-word-fall-through FIFO, so commands arriving during a reply are buffered instead of lost |
-| [`cmd_parser`](rtl/cmd_parser.vhd) | Parses `S<angle>`, range-checks it, answers `OK` or `ERR` |
+| [`byte_fifo`](rtl/byte_fifo.vhd) | First-word-fall-through FIFO, 16 bytes: commands arriving during a reply wait here |
+| [`cmd_parser`](rtl/cmd_parser.vhd) | Parses `S<angle>`, range-checks it, answers `OK` or `ERR`; after a lost byte it skips to the next line end and answers `ERR` |
 | [`servo_pwm`](rtl/servo_pwm.vhd) | 20 ms period; pulse width comes from a ROM computed at elaboration time (no hardware divider); the angle is latched once per period so a pulse is never cut short |
 | [`servo_uart_top`](rtl/servo_uart_top.vhd) | Connects everything, synchronizes the reset, reset polarity set by a generic |
 
@@ -51,6 +51,8 @@ flowchart LR
 | `S200`, `S`, `S9a`, `S1234`, `X12` | `ERR` | Angle unchanged |
 | empty line | – | Ignored |
 
+Wait for the reply before sending the next command. A reply can be longer than the command, so a long burst without pauses fills the 16-byte FIFO. If that happens, or if a byte arrives with a bad stop bit, the buffered input is discarded and the reply is `ERR`. A damaged `S180` therefore cannot move the servo to 18° or 10°. One `ERR` can stand for several lost commands.
+
 ![Pulse widths](docs/wave_pwm_widths.png)
 
 ## Verification
@@ -63,9 +65,9 @@ The testbenches check results themselves with assertions, so a bug makes CI fail
 | [`tb_uart_tx`](tb/tb_uart_tx.vhd) | Serial line decoded independently and compared byte by byte; `busy` handshake; idle level |
 | [`tb_byte_fifo`](tb/tb_byte_fifo.vhd) | Order preserved, full/empty flags, overflow, read and write in the same cycle while full |
 | [`tb_servo_pwm`](tb/tb_servo_pwm.vhd) | Pulse width for 0°, 1°, 45°, 90°, 180°; clamping of 200°; 20 ms period; reset default |
-| [`tb_servo_uart_top`](tb/tb_servo_uart_top.vhd) | End to end like a terminal: sends commands, checks every reply and measures the servo pulse, incl. all error cases and two commands sent back to back |
+| [`tb_servo_uart_top`](tb/tb_servo_uart_top.vhd) | End to end like a terminal: sends commands, checks every reply and measures the servo pulse, incl. all error cases, two commands back to back, a framing error inside a command, FIFO overflow and a wider servo range |
 
-The tests were checked by injecting bugs on purpose (wrong bit order in TX and RX, wrong range check, off-by-one pulse width, missing receive buffer); each one made a testbench fail.
+The tests were checked by injecting bugs on purpose (wrong bit order in TX and RX, wrong range check, off-by-one pulse width, missing receive buffer, ignored overflow and framing errors); each one made a testbench fail.
 
 ## Run it
 
@@ -93,12 +95,9 @@ python3 tools/compact_vcd.py sim/build/top.vcd docs/servo_uart_top.vcd
 3. Wire the servo signal to the chosen pin, power the servo from an **external 5 V supply** and connect the grounds. Most hobby servos accept a 3.3 V control signal.
 4. Open a terminal at 115200 8N1, for example `screen /dev/ttyUSB1 115200` or PuTTY, and type `S0`, `S90`, `S180`.
 
-| Hardware result | |
-|---|---|
-| Board / FPGA | _todo_ |
-| LUTs / FFs | _todo_ |
-| Max clock | _todo_ |
-| Demo | _todo_ |
+5. Calibrate the range. The default pulse is 1.0–2.0 ms, but many hobby servos need about 0.5–2.5 ms for a full 180°. If `S0` and `S180` do not reach the ends, widen `SERVO_MIN_US` and `SERVO_MAX_US` in small steps and stop before the servo hits its mechanical limit.
+
+**Status:** verified in simulation and checked for synthesis with GHDL. Not tested on an FPGA board yet.
 
 ## Servo interface board
 
@@ -118,6 +117,8 @@ Designed in KiCad 10: [schematic](hardware/schematic.pdf), [parts list](hardware
 
 **Status:** not manufactured yet. The Pmod header is mounted on the underside so that pin 1 lines up with the host port. Check this against your board's manual before plugging it in.
 
+**Known limitation (v1):** the 5 V input has no reverse-polarity protection, so check the polarity before connecting the supply. A P-channel MOSFET in the 5 V line is planned for v2.
+
 ## Repository layout
 
 ```
@@ -132,6 +133,7 @@ docs/         figures and the waveform used in this README
 
 ## Ideas for later
 
+- Servo board v2 with reverse-polarity protection
 - Several servo channels (`S1:90`)
 - Speed-limited moves that ramp to the target angle
 - Formal verification of the UART with SymbiYosys

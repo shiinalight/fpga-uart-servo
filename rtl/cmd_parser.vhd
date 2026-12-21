@@ -7,6 +7,10 @@
 -- 's' is accepted as well as 'S'. Empty lines are ignored.
 -- rx_ready = '1' while the parser can take a byte; while it is sending a reply,
 -- incoming bytes wait in the FIFO in front of it (see servo_uart_top).
+--
+-- rx_lost = '1' reports that received bytes were dropped. The rest of the current
+-- line can no longer be trusted ("S180" could have become "S18"), so the parser
+-- skips to the next end of line and replies "ERR" instead of moving the servo.
 
 library ieee;
 use ieee.std_logic_1164.all;
@@ -24,6 +28,7 @@ entity cmd_parser is
         rx_data  : in  std_logic_vector(7 downto 0);
         rx_valid : in  std_logic;   -- byte is taken this cycle (only while rx_ready = '1')
         rx_ready : out std_logic;
+        rx_lost  : in  std_logic;   -- 1-cycle pulse: received bytes were dropped
         -- to/from uart_tx
         tx_data  : out std_logic_vector(7 downto 0);
         tx_start : out std_logic;
@@ -45,6 +50,7 @@ architecture rtl of cmd_parser is
     type reply_t is (R_OK, R_ERR);
     signal reply : reply_t := R_OK;
     signal idx   : natural range 0 to 4 := 0;
+    signal lost  : std_logic := '0';   -- remembers rx_lost until the reply in progress is sent
 
     signal value   : natural range 0 to 999 := 0;
     signal ndigits : natural range 0 to 3 := 0;
@@ -87,10 +93,14 @@ begin
                 value   <= 0;
                 ndigits <= 0;
                 idx     <= 0;
+                lost    <= '0';
             else
                 case state is
                     when WAIT_CMD =>
-                        if rx_valid = '1' then
+                        if lost = '1' then
+                            lost  <= '0';
+                            state <= SKIP_LINE;
+                        elsif rx_valid = '1' then
                             if rx_data = C_UPPER_S or rx_data = C_LOWER_S then
                                 value   <= 0;
                                 ndigits <= 0;
@@ -103,7 +113,10 @@ begin
                         end if;
 
                     when READ_DIGITS =>
-                        if rx_valid = '1' then
+                        if lost = '1' then
+                            lost  <= '0';
+                            state <= SKIP_LINE;
+                        elsif rx_valid = '1' then
                             if is_digit(rx_data) and ndigits < 3 then
                                 value   <= value * 10 + to_integer(unsigned(rx_data)) - 16#30#;
                                 ndigits <= ndigits + 1;
@@ -122,6 +135,7 @@ begin
                         end if;
 
                     when SKIP_LINE =>                         -- wait for end of line, then complain
+                        lost <= '0';                          -- already skipping
                         if rx_valid = '1' and is_eol(rx_data) then
                             reply <= R_ERR;
                             idx   <= 0;
@@ -148,10 +162,15 @@ begin
                             end if;
                         end if;
                 end case;
+
+                if rx_lost = '1' then
+                    lost <= '1';
+                end if;
             end if;
         end if;
     end process;
 
-    rx_ready <= '1' when state = WAIT_CMD or state = READ_DIGITS or state = SKIP_LINE else '0';
+    rx_ready <= '1' when lost = '0' and (state = WAIT_CMD or state = READ_DIGITS or state = SKIP_LINE)
+                else '0';
     angle    <= angle_r;
 end architecture rtl;
